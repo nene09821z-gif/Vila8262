@@ -23,13 +23,26 @@ jobs:
 
       - name: Extract ZIP source
         run: |
-          ZIP_FILE=$(find . -maxdepth 1 -type f -name "*.zip" | sort -V | tail -n 1)
+          # Chỉ lấy zip của web (vila-chess-v*.zip), bỏ qua vila-cloudflare-backend.zip và vilachess.zip
+          ZIP_FILE=$(ls -1 vila-chess-v*.zip 2>/dev/null | sort -V | tail -n 1)
           if [ -z "$ZIP_FILE" ]; then
-            echo "Không tìm thấy file .zip nào ở thư mục gốc!" >&2
+            echo "Không tìm thấy file vila-chess-v*.zip ở thư mục gốc!" >&2
             exit 1
           fi
           echo "Đang giải nén: $ZIP_FILE"
           unzip -oq "$ZIP_FILE"
+
+          # Nếu zip nằm trong 1 thư mục con thì đưa ra thư mục gốc
+          if [ ! -f package.json ] || [ ! -f package-lock.json ]; then
+            INNER=$(find . -maxdepth 3 -name package-lock.json -not -path "*/node_modules/*" | head -n 1 | xargs -r dirname)
+            if [ -n "$INNER" ] && [ "$INNER" != "." ]; then
+              echo "Project nằm trong: $INNER"
+              cp -a "$INNER"/. .
+            fi
+          fi
+
+          test -f package.json || { echo "Thiếu package.json sau khi giải nén" >&2; exit 1; }
+          test -f package-lock.json || { echo "Thiếu package-lock.json sau khi giải nén" >&2; exit 1; }
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
